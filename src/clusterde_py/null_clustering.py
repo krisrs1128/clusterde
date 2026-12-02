@@ -1,24 +1,24 @@
 """Partition synthetic null data into two clusters.
 
 Given a synthetic null dataset (no true clusters), we create two artificial
-clsuters to compute null DE p-values. This step implements scanpy preprocessing
-+ Leiden clustering with a bisection search over the resolution parameter to
-ensure two communities are created. The approach mirrors R's `calcNullPval()`
-but uses scanpy instead of Seurat.
+clusters to compute null DE p-values. By default we perform clustering with
+`leiden_two_clusters`, which applies scanpy preprocessing + Leiden clustering.
+This approach mirrors the R clusterDE package's `calcNullPval()` but uses scanpy
+instead of Seurat. To use a clustering approach different from
+leiden_two_clusters, you can pass a clustering function through the `cluster_fn`
+argument.
 """
 
-import numpy as np
 import pandas as pd
 import scanpy as sc
 from anndata import AnnData
 
 
-def null_two_clusters(
+def leiden_two_clusters(
     null_adata: AnnData,
     n_pcs: int = 20,
     seed: int = 0,
     max_iter: int = 15,
-    key_added: str = "null_cluster",
 ) -> pd.Categorical:
     """Bipartition null cells via Leiden clustering.
 
@@ -28,17 +28,13 @@ def null_two_clusters(
     Parameters
     ----------
     null_adata : AnnData
-        Synthetic null data (modified in place: normalized/logged counts
-        overwrite `.X`; PCA/neighbors/Leiden results added).
+        Synthetic null data with raw counts in `.X`.
     n_pcs : int
         Principal components for neighbor graph.
     seed : int
         Random seed (deterministic for fixed seed and resolution).
     max_iter : int
         Maximum resolution trials before failure.
-    key_added : str
-        Column name for cluster assignments in `null_adata.obs` and return
-        value.
 
     Returns
     -------
@@ -50,6 +46,8 @@ def null_two_clusters(
     RuntimeError
         If no resolution yields exactly two clusters within `max_iter` trials.
     """
+    null_adata = null_adata.copy()
+    key_added = "leiden"
     sc.pp.normalize_total(null_adata)
     sc.pp.log1p(null_adata)
     sc.pp.pca(null_adata, n_comps=min(n_pcs, min(null_adata.shape) - 1), random_state=seed)
