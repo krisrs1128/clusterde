@@ -8,7 +8,7 @@ is accomplished using `contrast_scores`, `clipper_q` and `select_genes`.
 
 from .clipper import clipper_q, contrast_scores, select_genes
 from .de_pvalues import rank_pvalues
-from .null_clustering import leiden_two_clusters
+from .null_clustering import leiden_two_clusters, spatial_leiden_two_clusters
 from .null_model import construct_null
 from .pipeline import find_markers
 
@@ -16,6 +16,7 @@ __all__ = [
     "find_markers",
     "construct_null",
     "leiden_two_clusters",
+    "spatial_leiden_two_clusters",
     "rank_pvalues",
     "contrast_scores",
     "clipper_q",
