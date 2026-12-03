@@ -1,12 +1,10 @@
 """Synthetic null construction via scdesigner.
 
-This function applies scDesigner to fit a model where there is no true clsuter
-difference. We are only supporting negative-binomial copulas here but could
-switch other models in without much difficulty. Since the formula for this model
-doesn't include cluster labels, the resulting synthetic data has no
-cluster-driven differential expression, and the population has homogeneous
-marginal and correlation structure. This approach mirrors constructNull() in the
-ClusterDE R package.
+ClusterDE's feature detection depends on constructing synthetic null datasets
+that lack cluster structure. This is a very light wrapper of scDesigner
+simulators that fits and samples from a simulator that is assumed to have no
+clustering structure. By default, we use an NB model with no relevant covariates
+(formula = "~ 1" for both mean and dispersion).
 """
 
 from typing import Optional
@@ -18,51 +16,51 @@ from scdesigner.simulators import NegBinCopula
 
 def construct_null(
     adata: AnnData,
-    mean_formula: str = "~ 1",
-    dispersion_formula: str = "~ 1",
-    copula_formula: str = "~ 1",
+    simulator=None,
+    *,
     seed: Optional[int] = None,
-    init_kwargs: Optional[dict] = None,
     fit_kwargs: Optional[dict] = None,
 ) -> AnnData:
-    """Sample synthetic null data from an NB Copula
+    """Sample synthetic null data from a simulator fitted to `adata`.
 
     Parameters
     ----------
     adata : AnnData
-        Real data (both clusters pooled together); only `adata.X` and
-        `adata.var` are used for fitting, and `adata.obs` is reused as the
-        covariate template for sampling.
-    mean_formula, dispersion_formula, copula_formula : str
-        Passed to `scdesigner.simulators.NegBinCopula`. Defaults are
-        intercept-only ("~ 1"), so there is no cluster effect.
+        Real data (both clusters pooled together). The simulator is fitted to
+        `adata`, and `adata.obs` is reused as the covariate template for
+        sampling.
+    simulator : object or None
+        - None: use the default negative binomial simulator with no covariates.
+        - Object: an unfitted scDesigner simulator with `.fit(adata, **kwargs)`
+        and `sample(obs=...)` methods.
     seed : int or None
-        Random number state to use for NB estimating and sampling.
-    init_kwargs : dict or None
-        Keyword arguments to pass to `NegBinCopula` (e.g. `top_k`, `estimator`),
-        which can control the copula modeling (see
-        `scdesigner.simulators.NegBinCopula`).
+        Seed to use during fitting.
     fit_kwargs : dict or None
-        Extra keyword arguments forwarded to `NegBinCopula.fit` (e.g.
-        `max_epochs`, `batch_size`).
+        Extra keyword arguments to use during fitting (e.g.  `max_epochs`,
+        `batch_size`).
 
     Returns
     -------
     AnnData
-        Synthetic null data with the same shape, `obs`, and `var` as `adata`,
-        but resampled `X`.
+        A synthetic null dataset mimicing `adata`, but with synthetic null `X`.
     """
+    fit_kwargs = fit_kwargs or {}
+    if simulator is None:
+        simulator = NegBinCopula(
+            mean_formula="~ 1",
+            dispersion_formula="~ 1",
+            copula_formula="~ 1",
+        )
+
+    validate_simulator(simulator)
     if seed is not None:
         torch.manual_seed(seed)
 
-    sim = NegBinCopula(
-        mean_formula=mean_formula,
-        dispersion_formula=dispersion_formula,
-        copula_formula=copula_formula,
-        **(init_kwargs or {}),
-    )
-    sim.fit(adata, **(fit_kwargs or {}))
+    simulator.fit(adata, **fit_kwargs)
+    return simulator.sample(obs=adata.obs)
 
-    if seed is not None:
-        torch.manual_seed(seed)
-    return sim.sample(obs=adata.obs)
+
+def validate_simulator(simulator) -> None:
+    """Raise `TypeError` unless `simulator` has `fit` and `sample` methods."""
+    if not (hasattr(simulator, "fit") and hasattr(simulator, "sample")):
+        raise TypeError("simulator must have fit and sample methods.")

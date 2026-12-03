@@ -25,6 +25,9 @@ dependencies = [
     "scdesigner>=0.0.23",
 ]
 
+[project.optional-dependencies]
+spatial = ["squidpy[leiden]>=1.8.4"]
+
 [project.urls]
 Homepage = "https://github.com/krisrs1128/clusterde-devel"
 Issues = "https://github.com/krisrs1128/clusterde-devel/issues"
