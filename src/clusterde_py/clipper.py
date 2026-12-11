@@ -12,6 +12,7 @@ implementation.
 
 import numpy as np
 import pandas as pd
+from .symmetry import corrected_difference
 
 
 def contrast_scores(
@@ -19,6 +20,7 @@ def contrast_scores(
     null_pvals: pd.Series,
     nlog_transform: bool = True,
     method: str = "diff",
+    regress_out_null: bool = False,
 ) -> pd.Series:
     """Genewise contrast scores from target and null p-values.
 
@@ -38,6 +40,13 @@ def contrast_scores(
     method : {"diff", "max"}
         "diff": cs = target - null.
         "max": cs = max(target, null) * sign(target - null).
+    regress_out_null : bool
+        The validity of the clipper procedure depends on the contrast statistics
+        being symmetric under the null. To check whether this is true, we can
+        compare the real data and synthetic null scores for each gene. If there
+        is a systematic offset (detected wtih Yuen's test), we use a median
+        regression onto the real vs. synthetic indicator and treat the
+        residualized scores as the contrast statistic. Defaults to False.
 
     Returns
     -------
@@ -53,7 +62,8 @@ def contrast_scores(
         null = -np.log10(null)
 
     if method == "diff":
-        cs = target - null
+        cs = (pd.Series(corrected_difference(target.to_numpy(), null.to_numpy()), index=common)
+              if regress_out_null else target - null)
     elif method == "max":
         cs = np.maximum(target, null) * np.sign(target - null)
     else:
