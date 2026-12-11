@@ -10,10 +10,11 @@ from .clipper import clipper_q, contrast_scores, select_genes
 from .de_pvalues import rank_pvalues
 from .null_clustering import leiden_two_clusters, spatial_leiden_two_clusters
 from .null_model import construct_null
-from .pipeline import find_markers
+from .pipeline import find_markers, find_markers_single
 
 __all__ = [
     "find_markers",
+    "find_markers_single",
     "construct_null",
     "leiden_two_clusters",
     "spatial_leiden_two_clusters",

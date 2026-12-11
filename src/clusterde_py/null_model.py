@@ -7,8 +7,9 @@ clustering structure. By default, we use an NB model with no relevant covariates
 (formula = "~ 1" for both mean and dispersion).
 """
 
-from typing import Optional
+from typing import Iterator, Optional
 
+import numpy as np
 import torch
 from anndata import AnnData
 from scdesigner.simulators import NegBinCopula
@@ -20,7 +21,8 @@ def construct_null(
     *,
     seed: Optional[int] = None,
     fit_kwargs: Optional[dict] = None,
-) -> AnnData:
+    n_rep: int = 1,
+) -> AnnData | list[AnnData]:
     """Sample synthetic null data from a simulator fitted to `adata`.
 
     Parameters
@@ -34,16 +36,32 @@ def construct_null(
         - Object: an unfitted scDesigner simulator with `.fit(adata, **kwargs)`
         and `sample(obs=...)` methods.
     seed : int or None
-        Seed to use during fitting.
+        Seed the PyTorch and NumPy streams before fitting and sampling. Each
+        draw advances these streams; they are not reset between replicates.
     fit_kwargs : dict or None
-        Extra keyword arguments to use during fitting (e.g.  `max_epochs`,
+        Extra keyword arguments to use during fitting (e.g. `max_epochs`,
         `batch_size`).
+    n_rep : int
+        Number of replicates to draw from the fitted simulator. Defaults to 1.
 
     Returns
     -------
-    AnnData
-        A synthetic null dataset mimicing `adata`, but with synthetic null `X`.
+    AnnData or list[AnnData]
+        One synthetic dataset when `n_rep=1`, otherwise a list of draws.
     """
+    samples = _iter_nulls(adata, simulator, seed=seed, fit_kwargs=fit_kwargs, n_rep=n_rep)
+    return next(samples) if n_rep == 1 else list(samples)
+
+
+def _iter_nulls(
+    adata: AnnData,
+    simulator=None,
+    *,
+    seed: Optional[int] = None,
+    fit_kwargs: Optional[dict] = None,
+    n_rep: int = 1,
+) -> Iterator[AnnData]:
+    """Fit a simulator and yield samples from the null."""
     fit_kwargs = fit_kwargs or {}
     if simulator is None:
         simulator = NegBinCopula(
@@ -55,9 +73,11 @@ def construct_null(
     validate_simulator(simulator)
     if seed is not None:
         torch.manual_seed(seed)
+        np.random.seed(seed)
 
     simulator.fit(adata, **fit_kwargs)
-    return simulator.sample(obs=adata.obs)
+    for _ in range(n_rep):
+        yield simulator.sample(obs=adata.obs)
 
 
 def validate_simulator(simulator) -> None:
