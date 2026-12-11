@@ -20,6 +20,7 @@ dependencies = [
     "pandas>=1.3",
     "scanpy>=1.9",
     "scipy>=1.7",
+    "statsmodels>=0.14.6",
     "torch>=1.10",
     "scikit-learn>=1.0",
     "scdesigner>=0.0.23",
