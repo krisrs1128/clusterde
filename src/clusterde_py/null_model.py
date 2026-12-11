@@ -62,8 +62,6 @@ def _iter_nulls(
     n_rep: int = 1,
 ) -> Iterator[AnnData]:
     """Fit a simulator and yield samples from the null."""
-    if isinstance(n_rep, bool) or not isinstance(n_rep, int) or n_rep < 1:
-        raise ValueError("n_rep must be a positive integer")
     fit_kwargs = fit_kwargs or {}
     if simulator is None:
         simulator = NegBinCopula(
